@@ -1,6 +1,8 @@
+import math
+import re
 from pydantic import BaseModel, Field
 from typing import Dict, Any, Optional, List
-from requests import post
+from ishelly.rpc import RPCComponent
 
 from ishelly.components.base import JSONRPCRequest
 
@@ -145,9 +147,51 @@ class ScheduleDeleteAllResponse(BaseModel):
 # ScheduleDeleteAllResponse(**response.json()["result"])
 
 
-class Scheduler:
-    def __init__(self, device_rpc_url):
-        self.device_rpc_url = device_rpc_url
+def _daily_timespec(at: str) -> str:
+    if not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", at):
+        raise ValueError("at must be a 24-hour time in HH:MM format")
+    hour, minute = map(int, at.split(":"))
+    return f"0 {minute} {hour} * * *"
+
+
+class Scheduler(RPCComponent):
+    def daily(
+        self,
+        at: str,
+        *,
+        on: bool = True,
+        duration: Optional[float] = None,
+        switch_id: int = 0,
+        enabled: bool = True,
+    ) -> ScheduleCreateResponse:
+        """Create a daily job in device local time. Duration is in seconds."""
+        if type(switch_id) is not int or switch_id < 0:
+            raise ValueError("switch_id must be a non-negative integer")
+        if not isinstance(on, bool) or not isinstance(enabled, bool):
+            raise ValueError("on and enabled must be booleans")
+        params = {"id": switch_id, "on": on}
+        if duration is not None:
+            if (
+                not on
+                or isinstance(duration, bool)
+                or not math.isfinite(duration)
+                or duration <= 0
+            ):
+                raise ValueError(
+                    "duration requires an on command and positive finite seconds"
+                )
+            params["toggle_after"] = duration
+        call = JSONRPCRequest(id=1, method="Switch.Set", params=params)
+        return self.create(enabled, _daily_timespec(at), [call])
+
+    def reschedule_daily(self, task_id: int, at: str) -> ScheduleUpdateResponse:
+        """Change just the timing of an existing job to a daily local time."""
+        req = JSONRPCRequest(
+            id=1,
+            method="Schedule.Update",
+            params={"id": task_id, "timespec": _daily_timespec(at)},
+        )
+        return ScheduleUpdateResponse(**self._rpc(req))
 
     def create(self, enable: bool, timespec: str, calls: List[JSONRPCRequest]):
         new_schedule = ScheduleCreateParams(
@@ -155,25 +199,28 @@ class Scheduler:
         )
         req = ScheduleCreateRequest(id=1, params=new_schedule)
 
-        response = post(self.device_rpc_url, json=req.model_dump())
-        schedule_create_1 = ScheduleCreateResponse(**response.json()["result"])
-        return schedule_create_1
+        return ScheduleCreateResponse(**self._rpc(req))
 
     def list(self):
         req = ScheduleListRequest(id=1)
-        response = post(self.device_rpc_url, json=req.model_dump())
-        scheduled_tasks = ScheduleListResponse(**response.json()["result"])
-        return scheduled_tasks
+        return ScheduleListResponse(**self._rpc(req))
 
     def get_by_id(self, task_id):
         scheduled_tasks = self.list()
         job = next(filter(lambda task: task.id == task_id, scheduled_tasks.jobs), None)
         return job
 
+    def set_enabled(self, task_id: int, enabled: bool) -> ScheduleUpdateResponse:
+        """Pause or resume a job without resending its timing or actions."""
+        req = JSONRPCRequest(
+            id=1, method="Schedule.Update", params={"id": task_id, "enable": enabled}
+        )
+        return ScheduleUpdateResponse(**self._rpc(req))
+
     def update(self, task_id, enabled=None, timespec=None, calls=None):
         existing_task = self.get_by_id(task_id)
 
-        if existing_task == None:
+        if existing_task is None:
             raise ValueError("Cannot update task, it does not exist!")
 
         new_enabled = enabled if enabled is not None else existing_task.enable
@@ -189,17 +236,12 @@ class Scheduler:
                 calls=new_calls,
             ),
         )
-        response = post(self.device_rpc_url, json=req.model_dump())
-        schedule_update = ScheduleUpdateResponse(**response.json()["result"])
-        return schedule_update
+        return ScheduleUpdateResponse(**self._rpc(req))
 
     def delete(self, task_id):
         req = ScheduleDeleteRequest(id=1, params=ScheduleDeleteParams(id=task_id))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        schedule_delete = ScheduleDeleteResponse(**response.json()["result"])
-        return schedule_delete
+        return ScheduleDeleteResponse(**self._rpc(req))
 
     def delete_all(self) -> ScheduleDeleteAllResponse:
         req = ScheduleDeleteAllRequest(id=1)
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScheduleDeleteAllResponse(**response.json()["result"])
+        return ScheduleDeleteAllResponse(**self._rpc(req))

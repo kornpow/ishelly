@@ -139,7 +139,7 @@ def test_shelly_pro_4pm_has_four_switches(shelly_pro_4pm):
 
 
 def test_switch_get_status(shelly_plug):
-    with patch("ishelly.components.switch.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response(SWITCH_STATUS_RESPONSE)
         status = shelly_plug.switch.get_status()
     assert status.output is True
@@ -149,7 +149,7 @@ def test_switch_get_status(shelly_plug):
 
 
 def test_switch_set_on(shelly_plug):
-    with patch("ishelly.components.switch.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"was_on": False})
         result = shelly_plug.switch.set(SwitchSetParams(id=0, on=True))
     assert result.was_on is False
@@ -159,7 +159,7 @@ def test_switch_set_on(shelly_plug):
 
 
 def test_switch_toggle(shelly_plug):
-    with patch("ishelly.components.switch.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"was_on": True})
         result = shelly_plug.switch.toggle()
     assert result.was_on is True
@@ -168,7 +168,7 @@ def test_switch_toggle(shelly_plug):
 
 
 def test_switch_get_config(shelly_plug):
-    with patch("ishelly.components.switch.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response(SWITCH_CONFIG_RESPONSE)
         config = shelly_plug.switch.get_config()
     assert config.name == "Pressure Cooker"
@@ -178,7 +178,7 @@ def test_switch_get_config(shelly_plug):
 
 def test_switch_reset_counters(shelly_plug):
     reset_response = {"aenergy": {"total": 752227.797}}
-    with patch("ishelly.components.switch.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response(reset_response)
         result = shelly_plug.switch.reset_counters()
     assert result.aenergy.total == 752227.797
@@ -192,7 +192,7 @@ def test_switch_reset_counters(shelly_plug):
 
 
 def test_kvs_set(shelly_plug):
-    with patch("ishelly.components.kvs.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"etag": "abc123==", "rev": 1})
         result = shelly_plug.kvs.set("mykey", "myvalue")
     assert result.etag == "abc123=="
@@ -200,14 +200,14 @@ def test_kvs_set(shelly_plug):
 
 
 def test_kvs_get(shelly_plug):
-    with patch("ishelly.components.kvs.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"etag": "abc123==", "value": "myvalue"})
         result = shelly_plug.kvs.get("mykey")
     assert result.value == "myvalue"
 
 
 def test_kvs_delete(shelly_plug):
-    with patch("ishelly.components.kvs.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"rev": 2})
         result = shelly_plug.kvs.delete("mykey")
     assert result.rev == 2
@@ -219,14 +219,14 @@ def test_kvs_delete(shelly_plug):
 
 
 def test_schedule_list_empty(shelly_plug):
-    with patch("ishelly.components.schedule.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"jobs": [], "rev": 0})
         result = shelly_plug.schedule.list()
     assert result.jobs == []
 
 
 def test_schedule_delete_all(shelly_plug):
-    with patch("ishelly.components.schedule.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"rev": 5})
         result = shelly_plug.schedule.delete_all()
     assert result.rev == 5
@@ -240,10 +240,9 @@ def test_schedule_delete_all(shelly_plug):
 
 
 def test_get_device_info():
-    with patch("ishelly.client.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response(DEVICE_INFO_RESPONSE)
-        plug = ShellyPlug.__new__(ShellyPlug)
-        plug.device_api_url = "http://10.0.0.1/rpc"
+        plug = ShellyPlug("10.0.0.1")
         info = plug.get_device_info()
     assert info.gen == 2
     assert info.app == "PlugUS"
@@ -256,7 +255,7 @@ def test_get_device_info():
 
 
 def test_script_create(shelly_plug):
-    with patch("ishelly.components.script.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"id": 1})
         result = shelly_plug.script.create("my-timer")
     assert result.id == 1
@@ -266,7 +265,7 @@ def test_script_create(shelly_plug):
 
 
 def test_script_put_code(shelly_plug):
-    with patch("ishelly.components.script.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"len": 42})
         result = shelly_plug.script.put_code(1, "print('hello')")
     assert result.len == 42
@@ -275,7 +274,7 @@ def test_script_put_code(shelly_plug):
 
 
 def test_script_start(shelly_plug):
-    with patch("ishelly.components.script.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"was_running": False})
         result = shelly_plug.script.start(1)
     assert result.was_running is False
@@ -284,7 +283,7 @@ def test_script_start(shelly_plug):
 
 
 def test_script_stop(shelly_plug):
-    with patch("ishelly.components.script.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"was_running": True})
         result = shelly_plug.script.stop(1)
     assert result.was_running is True
@@ -296,7 +295,7 @@ def test_script_list(shelly_plug):
     scripts_response = {
         "scripts": [{"id": 1, "name": "my-timer", "enable": True, "running": True}]
     }
-    with patch("ishelly.components.script.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response(scripts_response)
         result = shelly_plug.script.list()
     assert len(result.scripts) == 1
@@ -327,7 +326,7 @@ def test_webhook_create(shelly_plug):
         event="switch.on",
         urls=["http://example.com/notify"],
     )
-    with patch("ishelly.components.webhook.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response({"id": 3})
         result = shelly_plug.webhook.create(params)
     assert result.id == 3
@@ -348,10 +347,39 @@ def test_webhook_list(shelly_plug):
         ],
         "rev": 1,
     }
-    with patch("ishelly.components.webhook.post") as mock_post:
+    with patch("ishelly.rpc.requests.post") as mock_post:
         mock_post.return_value = make_response(hooks_response)
         result = shelly_plug.webhook.list()
     assert len(result.hooks) == 1
     assert result.hooks[0].event == "switch.on"
     call_body = mock_post.call_args[1]["json"]
     assert call_body["method"] == "Webhook.List"
+
+
+def test_device_hostname_with_port():
+    with patch("ishelly.rpc.requests.post") as post:
+        post.return_value = make_response(DEVICE_INFO_RESPONSE)
+        ShellyPlug("plug.local:8080/")
+        assert post.call_args.args == ("http://plug.local:8080/rpc",)
+        assert post.call_args.kwargs["timeout"] == 5
+
+
+def test_switch_rpc_error(shelly_plug):
+    from ishelly.rpc import ShellyRPCError
+
+    with patch("ishelly.rpc.requests.post") as post:
+        post.return_value.json.return_value = {
+            "id": 1,
+            "error": {"code": -103, "message": "Invalid switch"},
+        }
+        with pytest.raises(ShellyRPCError, match="Switch.GetStatus.*-103.*Invalid switch"):
+            shelly_plug.switch.get_status()
+
+
+def test_missing_device_result():
+    from ishelly.rpc import ShellyRPCError
+
+    with patch("ishelly.rpc.requests.post") as post:
+        post.return_value.json.return_value = {"id": 1}
+        with pytest.raises(ShellyRPCError, match="invalid RPC response"):
+            ShellyPlug("plug.local")

@@ -1,3 +1,13 @@
+from ishelly.async_client import (
+    AsyncShellyClient,
+    AsyncShellyPlug,
+    AsyncShelly2PM,
+    AsyncShellyPro4PM,
+    AsyncShellyRGBWPM,
+)
+from ishelly.components.diagnostics import FirmwareRelease, FirmwareUpdates
+from ishelly.power import PowerReading
+from ishelly.rpc import ShellyRPCError
 from ishelly.client import (
     ShellyClient,
     ShellyPlug,
@@ -21,6 +31,15 @@ from ishelly.components.rgbw import (
 )
 
 __all__ = [
+    "AsyncShellyClient",
+    "AsyncShellyPlug",
+    "AsyncShelly2PM",
+    "AsyncShellyPro4PM",
+    "AsyncShellyRGBWPM",
+    "FirmwareRelease",
+    "FirmwareUpdates",
+    "PowerReading",
+    "ShellyRPCError",
     "ShellyClient",
     "ShellyPlug",
     "Shelly2PM",

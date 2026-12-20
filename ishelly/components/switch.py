@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
-from requests import post
-from typing import Optional, Union, List
+from ishelly.rpc import RPCComponent
+from typing import Generator, Optional, Union, List
+from ishelly.power import PowerReading, stream_power
 
 from ishelly.components.base import JSONRPCRequest
 
@@ -226,41 +227,42 @@ class SwitchResetCountersResponse(BaseModel):
     )
 
 
-class Switch:
+class Switch(RPCComponent):
     def __init__(self, device_rpc_url: str, switch_id: int):
         self.switch_id = switch_id
-        self.device_rpc_url = device_rpc_url
+        super().__init__(device_rpc_url)
+
+    def watch_power(
+        self, *, timeout: Optional[float] = None
+    ) -> Generator[PowerReading, None, None]:
+        """Yield a snapshot then live measurements. Close the generator when done."""
+        return stream_power(self._rpc, self.switch_id, timeout)
 
     def set(self, params: SwitchSetParams) -> SwitchSetResponse:
         req = SwitchSetRequest(id=1, params=params)
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return SwitchSetResponse(**response.json()["result"])
+        return SwitchSetResponse(**self._rpc(req))
 
     def toggle(self) -> SwitchToggleResponse:
         req = SwitchToggleRequest(id=1, params=SwitchToggleParams(id=self.switch_id))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return SwitchToggleResponse(**response.json()["result"])
+        return SwitchToggleResponse(**self._rpc(req))
 
     def get_status(self) -> SwitchStatus:
         req = SwitchGetStatusRequest(
             id=1, params=SwitchGetStatusParams(id=self.switch_id)
         )
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return SwitchStatus(**response.json()["result"])
+        return SwitchStatus(**self._rpc(req))
 
     def set_config(self, config: SwitchConfig) -> SwitchSetConfigResponse:
         req = SwitchSetConfigRequest(
             id=1, params=SwitchSetConfigParams(id=self.switch_id, config=config)
         )
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return SwitchSetConfigResponse(**response.json()["result"])
+        return SwitchSetConfigResponse(**self._rpc(req))
 
     def get_config(self) -> SwitchConfig:
         req = SwitchGetConfigRequest(
             id=1, params=SwitchGetConfigParams(id=self.switch_id)
         )
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return SwitchConfig(**response.json()["result"])
+        return SwitchConfig(**self._rpc(req))
 
     def reset_counters(
         self, type: Optional[List[str]] = None
@@ -268,5 +270,4 @@ class Switch:
         req = SwitchResetCountersRequest(
             id=1, params=SwitchResetCountersParams(id=self.switch_id, type=type)
         )
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return SwitchResetCountersResponse(**response.json()["result"])
+        return SwitchResetCountersResponse(**self._rpc(req))

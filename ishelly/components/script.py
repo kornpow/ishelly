@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from requests import post
+from ishelly.rpc import RPCComponent
 from typing import Optional, List, Any
 
 from ishelly.components.base import JSONRPCRequest
@@ -190,18 +190,19 @@ class ScriptSetConfigResponse(BaseModel):
     )
 
 
-class Script:
-    def __init__(self, device_rpc_url: str):
-        self.device_rpc_url = device_rpc_url
+def _read_script(path: str) -> str:
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read()
 
+
+class Script(RPCComponent):
     def create(self, name: str) -> ScriptCreateResponse:
         req = ScriptCreateRequest(id=1, params=ScriptCreateParams(name=name))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptCreateResponse(**response.json()["result"])
+        return ScriptCreateResponse(**self._rpc(req))
 
     def delete(self, script_id: int) -> None:
         req = ScriptDeleteRequest(id=1, params=ScriptDeleteParams(id=script_id))
-        post(self.device_rpc_url, json=req.model_dump())
+        self._rpc(req, allow_null=True)
 
     def put_code(
         self, script_id: int, code: str, append: bool = False
@@ -212,8 +213,7 @@ class Script:
                 id=script_id, code=code, append=append if append else None
             ),
         )
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptPutCodeResponse(**response.json()["result"])
+        return ScriptPutCodeResponse(**self._rpc(req))
 
     def get_code(
         self, script_id: int, offset: Optional[int] = None
@@ -221,53 +221,55 @@ class Script:
         req = ScriptGetCodeRequest(
             id=1, params=ScriptGetCodeParams(id=script_id, offset=offset)
         )
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptGetCodeResponse(**response.json()["result"])
+        return ScriptGetCodeResponse(**self._rpc(req))
 
     def start(self, script_id: int) -> ScriptStartResponse:
         req = ScriptStartRequest(id=1, params=ScriptStartParams(id=script_id))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptStartResponse(**response.json()["result"])
+        return ScriptStartResponse(**self._rpc(req))
 
     def stop(self, script_id: int) -> ScriptStopResponse:
         req = ScriptStopRequest(id=1, params=ScriptStopParams(id=script_id))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptStopResponse(**response.json()["result"])
+        return ScriptStopResponse(**self._rpc(req))
 
     def eval(self, script_id: int, code: str) -> ScriptEvalResponse:
         req = ScriptEvalRequest(id=1, params=ScriptEvalParams(id=script_id, code=code))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptEvalResponse(**response.json()["result"])
+        return ScriptEvalResponse(**self._rpc(req))
 
     def list(self) -> ScriptListResponse:
         req = ScriptListRequest(id=1)
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptListResponse(**response.json()["result"])
+        return ScriptListResponse(**self._rpc(req))
 
     def get_status(self, script_id: int) -> ScriptStatus:
         req = ScriptGetStatusRequest(id=1, params=ScriptGetStatusParams(id=script_id))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptStatus(**response.json()["result"])
+        return ScriptStatus(**self._rpc(req))
 
     def put_code_from_file(
         self, script_id: int, path: str, chunk_size: int = 1024
     ) -> int:
         """Upload a JS file to the device in chunks of chunk_size bytes (default 1024).
         The script must not be running. Returns total bytes uploaded."""
-        with open(path, "r") as f:
-            code = f.read()
-        total = 0
-        for i in range(0, len(code), chunk_size):
-            chunk = code[i : i + chunk_size]
-            append = i > 0
-            result = self.put_code(script_id, chunk, append=append)
-            total = result.len
+        if chunk_size <= 0:
+            raise ValueError("chunk_size must be positive")
+        code = _read_script(path)
+
+        # Validate before replacing any code on the device.
+        widths = [len(char.encode("utf-8")) for char in code]
+        if max(widths, default=0) > chunk_size:
+            raise ValueError("chunk_size cannot fit a UTF-8 character in this file")
+
+        start = size = total = 0
+        for i, width in enumerate(widths):
+            if size + width > chunk_size:
+                self.put_code(script_id, code[start:i], append=start > 0)
+                start, size = i, 0
+            size += width
+        if code:
+            total = self.put_code(script_id, code[start:], append=start > 0).len
         return total
 
     def get_config(self, script_id: int) -> ScriptConfig:
         req = ScriptGetConfigRequest(id=1, params=ScriptGetConfigParams(id=script_id))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptConfig(**response.json()["result"])
+        return ScriptConfig(**self._rpc(req))
 
     def set_config(
         self, script_id: int, config: ScriptConfig
@@ -275,5 +277,4 @@ class Script:
         req = ScriptSetConfigRequest(
             id=1, params=ScriptSetConfigParams(id=script_id, config=config)
         )
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return ScriptSetConfigResponse(**response.json()["result"])
+        return ScriptSetConfigResponse(**self._rpc(req))

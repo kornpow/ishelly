@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Dict, Any, Optional
 
-from requests import post
+from ishelly.rpc import RPCComponent
 
 from ishelly.components.base import JSONRPCRequest
 
@@ -98,32 +98,24 @@ class KVSDeleteResponse(BaseModel):
     rev: int = Field(..., description="Revision of the store (after delete)")
 
 
-class KVS:
-    def __init__(self, device_rpc_url: str):
-        self.device_rpc_url = device_rpc_url
-
+class KVS(RPCComponent):
     def set(self, key: str, value: Any, etag: Optional[str] = None) -> KVSSetResponse:
         req = KVSSetRequest(id=1, params=KVSSetParams(key=key, value=value, etag=etag))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return KVSSetResponse(**response.json()["result"])
+        return KVSSetResponse(**self._rpc(req))
 
     def get(self, key: str) -> KVSGetResponse:
         req = KVSGetRequest(id=1, params=KVSGetParams(key=key))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return KVSGetResponse(**response.json()["result"])
+        return KVSGetResponse(**self._rpc(req))
 
     def get_many(self, match: Optional[str] = None) -> KVSGetManyResponse:
         req = KVSGetManyRequest(id=1, params=KVSGetManyParams(match=match))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return KVSGetManyResponse(**response.json()["result"])
+        return KVSGetManyResponse(**self._rpc(req))
 
     def list(self, match: Optional[str] = None) -> KVSListResponse:
         params = KVSListParams(match=match) if match is not None else None
         req = KVSListRequest(id=1, params=params)
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return KVSListResponse(**response.json()["result"])
+        return KVSListResponse(**self._rpc(req))
 
     def delete(self, key: str, etag: Optional[str] = None) -> KVSDeleteResponse:
         req = KVSDeleteRequest(id=1, params=KVSDeleteParams(key=key, etag=etag))
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return KVSDeleteResponse(**response.json()["result"])
+        return KVSDeleteResponse(**self._rpc(req))

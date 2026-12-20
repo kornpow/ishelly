@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from requests import post
+from ishelly.rpc import RPCComponent
 from typing import Optional, List, Any, Dict
 
 from ishelly.components.base import JSONRPCRequest
@@ -127,29 +127,31 @@ class WebhookGetStatusResponse(BaseModel):
     rev: int = Field(..., description="Revision number")
 
 
-class Webhook:
-    def __init__(self, device_rpc_url: str):
-        self.device_rpc_url = device_rpc_url
+class WebhookListSupportedResponse(BaseModel):
+    types: dict[str, dict]
 
+
+class Webhook(RPCComponent):
     def create(self, params: WebhookCreateParams) -> WebhookCreateResponse:
         req = WebhookCreateRequest(id=1, params=params)
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return WebhookCreateResponse(**response.json()["result"])
+        return WebhookCreateResponse(**self._rpc(req))
 
     def update(self, params: WebhookUpdateParams) -> None:
         req = WebhookUpdateRequest(id=1, params=params)
-        post(self.device_rpc_url, json=req.model_dump())
+        self._rpc(req, allow_null=True)
 
     def delete(self, webhook_id: int) -> None:
         req = WebhookDeleteRequest(id=1, params=WebhookDeleteParams(id=webhook_id))
-        post(self.device_rpc_url, json=req.model_dump())
+        self._rpc(req, allow_null=True)
 
     def list(self) -> WebhookListResponse:
         req = WebhookListRequest(id=1)
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return WebhookListResponse(**response.json()["result"])
+        return WebhookListResponse(**self._rpc(req))
+
+    def list_supported(self) -> WebhookListSupportedResponse:
+        req = JSONRPCRequest(id=1, method="Webhook.ListSupported")
+        return WebhookListSupportedResponse(**self._rpc(req))
 
     def get_status(self) -> WebhookGetStatusResponse:
         req = WebhookGetStatusRequest(id=1)
-        response = post(self.device_rpc_url, json=req.model_dump())
-        return WebhookGetStatusResponse(**response.json()["result"])
+        return WebhookGetStatusResponse(**self._rpc(req))

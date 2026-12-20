@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 from ishelly.rpc import RPCComponent
-from typing import Optional, List, Any, Dict
+from typing import Optional, List
 
 from ishelly.components.base import JSONRPCRequest
 

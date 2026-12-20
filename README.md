@@ -373,3 +373,19 @@ syntax tree at development time. The installed library has no build step.
 uv run --locked --extra dev python tools/generate_async.py
 uv run --locked --extra dev pytest tests
 ```
+
+### Continuous integration and releases
+
+GitHub Actions runs Ruff, checks that generated async methods are current,
+and tests Python 3.9 through 3.14. The Python 3.13 job writes coverage to
+the run summary and uploads XML. The build job checks the wheel and source
+distribution with Twine and imports each in an isolated environment.
+
+To release, update the project version in `pyproject.toml`, refresh `uv.lock`,
+and commit both. Push a tag matching the package version exactly, such as
+`v0.2.0` for version `0.2.0`. This triggers a public PyPI release after all
+checks pass. Ordinary branch pushes and pull requests skip publishing.
+
+PyPI trusts the GitHub Actions workflow `.github/workflows/tests.yml` in
+`kornpow/ishelly` through the `pypi` environment. If you rename the workflow,
+update the trusted publisher configuration in PyPI.

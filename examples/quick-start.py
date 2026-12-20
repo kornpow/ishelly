@@ -1,7 +1,5 @@
-from ishelly.components.switch import *
-from ishelly.components.schedule import *
-from ishelly.components.shelly import *
-from ishelly.client import ShellyPlug, Shelly2PM, ShellyPro4PM
+from ishelly.components.switch import SwitchSetRequest, SwitchSetParams
+from ishelly.client import ShellyPro4PM
 
 # Initialize a Shelly Pro 4PM device object
 plug_pro = ShellyPro4PM("http://192.168.1.125")

@@ -1,4 +1,3 @@
-import json
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -372,7 +371,9 @@ def test_switch_rpc_error(shelly_plug):
             "id": 1,
             "error": {"code": -103, "message": "Invalid switch"},
         }
-        with pytest.raises(ShellyRPCError, match="Switch.GetStatus.*-103.*Invalid switch"):
+        with pytest.raises(
+            ShellyRPCError, match="Switch.GetStatus.*-103.*Invalid switch"
+        ):
             shelly_plug.switch.get_status()
 
 

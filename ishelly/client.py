@@ -18,9 +18,15 @@ from ishelly.components.diagnostics import (
     TimezonePage,
     Wifi,
 )
-from ishelly.components.switch import *
-from ishelly.components.schedule import *
-from ishelly.components.shelly import *
+from ishelly.components.switch import Switch
+from ishelly.components.schedule import Scheduler
+from ishelly.components.shelly import (
+    ShellyGetDeviceInfoParams,
+    ShellyGetDeviceInfoRequest,
+    ShellyGetDeviceInfoResponse,
+    ShellyListMethodsRequest,
+    ShellyListMethodsResponse,
+)
 from ishelly.components.kvs import KVS
 from ishelly.components.script import Script
 from ishelly.components.webhook import Webhook

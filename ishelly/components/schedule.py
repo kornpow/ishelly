@@ -1,7 +1,7 @@
 import math
 import re
 from pydantic import BaseModel, Field
-from typing import Dict, Any, Optional, List
+from typing import Optional, List
 from ishelly.rpc import RPCComponent
 
 from ishelly.components.base import JSONRPCRequest

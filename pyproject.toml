@@ -18,6 +18,7 @@ dev = [
     "pytest>=8.3.3",
     "ruff>=0.11",
     "pytest-cov>=6",
+    "mypy>=1.12",
 ]
 
 [build-system]
@@ -39,3 +40,11 @@ include = [
     "/README.md",
     "/pyproject.toml",
 ]
+
+[project.scripts]
+ishelly = "ishelly.cli:main"
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+follow_imports = "silent"
+files = ["ishelly/cli.py", "ishelly/components/schedule.py"]

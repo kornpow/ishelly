@@ -39,6 +39,7 @@ from ishelly.components.switch import (
     SwitchToggleResponse,
 )
 from ishelly.components.schedule import (
+    Schedule,
     ScheduleCreateParams,
     ScheduleCreateRequest,
     ScheduleCreateResponse,
@@ -255,7 +256,7 @@ class AsyncScheduler(AsyncRPCComponent):
             raise ValueError("switch_id must be a non-negative integer")
         if not isinstance(on, bool) or not isinstance(enabled, bool):
             raise ValueError("on and enabled must be booleans")
-        params = {"id": switch_id, "on": on}
+        params: dict = {"id": switch_id, "on": on}
         if duration is not None:
             if (
                 not on
@@ -269,6 +270,37 @@ class AsyncScheduler(AsyncRPCComponent):
             params["toggle_after"] = duration
         call = JSONRPCRequest(id=1, method="Switch.Set", params=params)
         return await self.create(enabled, _daily_timespec(at), [call])
+
+    async def pause(self, task_id: int) -> ScheduleUpdateResponse:
+        return await self.set_enabled(task_id, False)
+
+    async def resume(self, task_id: int) -> ScheduleUpdateResponse:
+        return await self.set_enabled(task_id, True)
+
+    async def set_duration(
+        self, task_id: int, seconds: float
+    ) -> ScheduleUpdateResponse:
+        """Change a single switch-on action without changing timing or enablement."""
+        if isinstance(seconds, bool) or not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError("seconds must be positive and finite")
+        job = await self.get_by_id(task_id)
+        if job is None:
+            raise ValueError(f"Schedule {task_id} does not exist")
+        if len(job.calls) != 1:
+            raise ValueError("Expected exactly one scheduled action")
+        call = job.calls[0]
+        if (
+            call.method != "Switch.Set"
+            or not isinstance(call.params, dict)
+            or call.params.get("on") is not True
+        ):
+            raise ValueError("Expected a Switch.Set on action")
+        action = call.model_dump(exclude_unset=True)
+        action["params"]["toggle_after"] = seconds
+        req = JSONRPCRequest(
+            id=1, method="Schedule.Update", params={"id": task_id, "calls": [action]}
+        )
+        return ScheduleUpdateResponse(**await self._rpc(req))
 
     async def reschedule_daily(self, task_id: int, at: str) -> ScheduleUpdateResponse:
         """Change just the timing of an existing job to a daily local time."""
@@ -286,11 +318,11 @@ class AsyncScheduler(AsyncRPCComponent):
         req = ScheduleCreateRequest(id=1, params=new_schedule)
         return ScheduleCreateResponse(**await self._rpc(req))
 
-    async def list(self):
+    async def list(self) -> ScheduleListResponse:
         req = ScheduleListRequest(id=1)
         return ScheduleListResponse(**await self._rpc(req))
 
-    async def get_by_id(self, task_id):
+    async def get_by_id(self, task_id: int) -> Optional[Schedule]:
         scheduled_tasks = await self.list()
         job = next(filter(lambda task: task.id == task_id, scheduled_tasks.jobs), None)
         return job

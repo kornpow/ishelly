@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, model_validator
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Union
 
 
 class BaseComponent:
@@ -12,7 +12,7 @@ class JSONRPCRequest(BaseModel):
     jsonrpc: str = Field("2.0", description="JSON-RPC version")
     id: Optional[int] = Field(None, description="Unique identifier for the request")
     method: str = Field(..., description="Method to be invoked")
-    params: Optional[Dict[str, Any]] = Field(
+    params: Optional[Union[Dict[str, Any], BaseModel]] = Field(
         None, description="Parameters for the method"
     )
 

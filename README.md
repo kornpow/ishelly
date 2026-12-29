@@ -18,6 +18,32 @@ pip install ishelly
 ```
 
 
+## Command line
+
+From a checkout, use `uv run ishelly`. Set `ISHELLY_PASSWORD` in the environment for a password-protected device. Commands use switch 0 on a plug. Times use the device's local clock.
+
+```sh
+uv run ishelly plug.local status
+uv run ishelly --json plug.local schedule list
+uv run ishelly plug.local power --watch
+```
+
+Use Ctrl-C to stop watching. With `--json`, each reading is a separate JSON line. Errors go to stderr with a nonzero exit code.
+
+These examples change device state. Replace 2 with an ID from `schedule list`. Each `daily` command creates a new job.
+
+```sh
+uv run ishelly plug.local on --duration 10
+uv run ishelly plug.local off
+uv run ishelly plug.local schedule daily 08:00 --duration 10
+uv run ishelly plug.local schedule duration 2 15
+uv run ishelly plug.local schedule move 2 09:30
+uv run ishelly plug.local schedule pause 2
+uv run ishelly plug.local schedule resume 2
+```
+
+The equivalent Python methods are `plug.schedule.set_duration(2, seconds=15)`, `plug.schedule.pause(2)` and `plug.schedule.resume(2)`. Use `await` with the async client. Duration edits read the job and replace only its action list. They require a single Switch.Set action that turns a switch on. Avoid concurrent edits to that action.
+
 ## Usage
 ### Read a Shelly Plug US
 

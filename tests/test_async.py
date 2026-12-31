@@ -7,6 +7,13 @@ import httpx
 import pytest
 
 from ishelly import (
+    connect,
+    connect_2pm,
+    connect_pro4pm,
+    connect_rgbwpm,
+    Shelly2PM,
+    ShellyPro4PM,
+    ShellyRGBWPM,
     AsyncShelly2PM,
     AsyncShellyPlug,
     AsyncShellyPro4PM,
@@ -247,3 +254,57 @@ async def test_public_methods_match_sync():
                     assert inspect.iscoroutinefunction(other)
     finally:
         await client.aclose()
+
+
+@pytest.mark.parametrize(
+    "factory,sync_type,async_type",
+    [
+        (connect, ShellyPlug, AsyncShellyPlug),
+        (connect_2pm, Shelly2PM, AsyncShelly2PM),
+        (connect_pro4pm, ShellyPro4PM, AsyncShellyPro4PM),
+        (connect_rgbwpm, ShellyRGBWPM, AsyncShellyRGBWPM),
+    ],
+)
+async def test_shared_connection(factory, sync_type, async_type, mock_http):
+    calls = []
+
+    def handle(request):
+        calls.append(json.loads(request.content))
+        return response(
+            DEVICE_INFO_RESPONSE if len(calls) == 1 else {"jobs": [], "rev": 2}
+        )
+
+    mock_http(handle)
+    with patch("ishelly.rpc.requests.post") as post:
+        post.return_value.json.side_effect = [
+            {"result": DEVICE_INFO_RESPONSE},
+            {"result": {"jobs": [], "rev": 2}},
+        ]
+        context = factory("plug.local/", password="example")
+        post.assert_not_called()
+        assert not calls
+        with context as sync:
+            assert isinstance(sync, sync_type)
+            jobs = sync.schedule.list()
+            with pytest.raises(RuntimeError, match="already active"):
+                async with context:
+                    pass
+        async with context as client:
+            assert isinstance(client, async_type)
+            assert (
+                client.device_api_url == sync.device_api_url == "http://plug.local/rpc"
+            )
+            assert await client.schedule.list() == jobs
+            assert calls == [c.kwargs["json"] for c in post.call_args_list]
+        assert client._rpc._http.is_closed
+
+
+async def test_connection_cleanup_and_reuse(mock_http):
+    mock_http(lambda request: response(DEVICE_INFO_RESPONSE))
+    context = connect("plug.local")
+    with pytest.raises(ValueError, match="body"):
+        async with context as client:
+            raise ValueError("body")
+    assert client._rpc._http.is_closed
+    async with context as second:
+        assert second is not client

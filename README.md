@@ -45,6 +45,30 @@ uv run ishelly plug.local schedule resume 2
 The equivalent Python methods are `plug.schedule.set_duration(2, seconds=15)`, `plug.schedule.pause(2)` and `plug.schedule.resume(2)`. Use `await` with the async client. Duration edits read the job and replace only its action list. They require a single Switch.Set action that turns a switch on. Avoid concurrent edits to that action.
 
 ## Usage
+
+### One connection API for sync and async
+
+Use `with` for blocking code and `async with` inside a coroutine. Both paths
+use the same commands and response models. Creating the context makes no
+network requests. Entering it reads device information.
+
+```python
+from ishelly import connect
+
+with connect("plug.local") as plug:
+    print(plug.schedule.list())
+
+
+async def read_jobs():
+    async with connect("plug.local") as plug:
+        return await plug.schedule.list()
+```
+
+Use `connect_2pm`, `connect_pro4pm`, or `connect_rgbwpm` for other models.
+All four accept `password=`. Async exit closes streams and the HTTP pool,
+including when an exception occurs. Create separate contexts for concurrent
+sessions. Existing direct client constructors remain available.
+
 ### Read a Shelly Plug US
 
 Replace the example address with your plug's IP address or hostname. This reads
@@ -361,13 +385,45 @@ plug.script.stop(1)
 plug.script.delete(1)
 ```
 
-### Device Discovery
-```python
-from ishelly.client import ShellyDiscovery
-discovery = ShellyDiscovery("10.0.0.0/24")
-discovery.discover_devices()
+### Device discovery
+
+```sh
+uv run ishelly discover
+uv run ishelly discover --json
+uv run ishelly discover --scan
+uv run ishelly discover --network 192.168.1.0/24
 ```
 
+Default discovery listens for `_shelly._tcp.local.` for two seconds on private
+IPv4 interfaces. It checks each local candidate with `Shelly.GetDeviceInfo`
+over HTTP on port 80. Only devices returning valid metadata appear. No
+password is sent. JSON output is an array including the address, ID, app,
+model, generation, firmware version and authentication flag.
+
+If multicast is unavailable or a device does not advertise, use `--scan`
+to query the hosts on your private LAN directly. Select `--network` when
+multiple networks are present. Direct scans allow up to 1,024 addresses
+and run up to 32 requests concurrently. If both modes return nothing,
+check local network permissions for your Python interpreter.
+
+```python
+from ishelly import ShellyDiscovery
+
+discovery = ShellyDiscovery()
+for device in discovery.discover():
+    print(device.ip, device.app, device.ver)
+
+# For a direct scan returning IPv4Address objects
+addresses = ShellyDiscovery("192.168.1.0/24").discover_devices()
+
+
+async def find_devices():
+    return await discovery.discover_async()
+```
+
+The no-argument constructor now browses mDNS. Pass an explicit CIDR to
+retain the old direct scan behavior, or use `ShellyDiscovery(scan=True)`
+to detect the subnet.
 
 ## Example
 The above example code, and more is located at: [examples](examples)
@@ -391,7 +447,7 @@ The above example code, and more is located at: [examples](examples)
 
 ### Maintaining async support
 
-Edit RPC methods in the synchronous client and components, then regenerate
+Edit common component registration in `ShellyClient._init_components` and RPC methods in the synchronous client and components, then regenerate
 `ishelly/async_components.py` and run the tests. The generator uses Python's
 syntax tree at development time. The installed library has no build step.
 

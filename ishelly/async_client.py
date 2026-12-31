@@ -4,39 +4,20 @@ from typing import Optional
 
 from ishelly.async_components import (
     AsyncDeviceMethods,
-    AsyncKVS,
-    AsyncReadOnlyComponent,
     AsyncRGBW,
-    AsyncScheduler,
-    AsyncScript,
     AsyncSwitch,
-    AsyncSystem,
-    AsyncWebhook,
-    AsyncWifi,
 )
 from ishelly.async_rpc import AsyncRPCTransport
-from ishelly.components.diagnostics import ComponentData, ConnectionStatus
+from ishelly.rpc import rpc_url
 
 
 class AsyncShellyClient(AsyncDeviceMethods):
     def __init__(self, device_url: str, *, password: Optional[str] = None):
-        device_url = device_url.rstrip("/")
-        if "://" not in device_url:
-            device_url = f"http://{device_url}"
-        self.device_api_url = f"{device_url}/rpc"
+        self.device_api_url = rpc_url(device_url)
         self.shelly_gen = None
         self.shelly_app = None
         self._rpc = AsyncRPCTransport(self.device_api_url, password)
-        self.sys = AsyncSystem(self._rpc)
-        self.wifi = AsyncWifi(self._rpc)
-        self.ble = AsyncReadOnlyComponent(self._rpc, "BLE", ComponentData)
-        self.cloud = AsyncReadOnlyComponent(self._rpc, "Cloud", ConnectionStatus)
-        self.mqtt = AsyncReadOnlyComponent(self._rpc, "Mqtt", ConnectionStatus)
-        self.ws = AsyncReadOnlyComponent(self._rpc, "WS", ConnectionStatus)
-        self.schedule = AsyncScheduler(self._rpc)
-        self.kvs = AsyncKVS(self._rpc)
-        self.script = AsyncScript(self._rpc)
-        self.webhook = AsyncWebhook(self._rpc)
+        self._init_components()
 
     async def __aenter__(self):
         try:

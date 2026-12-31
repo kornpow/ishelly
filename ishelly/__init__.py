@@ -30,7 +30,14 @@ from ishelly.components.rgbw import (
     RGBWToggleResponse,
 )
 
+from ishelly.discovery import DiscoveredDevice
+from ishelly.connection import connect, connect_2pm, connect_pro4pm, connect_rgbwpm
+
 __all__ = [
+    "connect",
+    "connect_2pm",
+    "connect_pro4pm",
+    "connect_rgbwpm",
     "AsyncShellyClient",
     "AsyncShellyPlug",
     "AsyncShelly2PM",
@@ -46,6 +53,7 @@ __all__ = [
     "ShellyPro4PM",
     "ShellyRGBWPM",
     "ShellyDiscovery",
+    "DiscoveredDevice",
     "Switch",
     "SwitchStatus",
     "SwitchConfig",

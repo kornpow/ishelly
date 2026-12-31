@@ -1,6 +1,7 @@
 """Command-line access to a Shelly plug."""
 
 import argparse
+import json
 import math
 import os
 import sys
@@ -10,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 from requests.exceptions import RequestException
 from websockets.exceptions import WebSocketException
 
-from ishelly import ShellyPlug, ShellyRPCError, Schedule
+from ishelly import ShellyPlug, ShellyRPCError, Schedule, ShellyDiscovery
 from ishelly.components.switch import SwitchSetParams
 
 
@@ -23,7 +24,9 @@ def seconds(value: str) -> float:
 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
-        prog="ishelly", description="Control switch 0 on a Shelly plug"
+        prog="ishelly",
+        description="Control switch 0 on a Shelly plug",
+        epilog="Find devices with ishelly discover --help",
     )
     root.add_argument(
         "--json", action="store_true", help="compact JSON, one record per line"
@@ -119,10 +122,49 @@ def run(args: argparse.Namespace) -> None:
             emit(jobs.set_enabled(args.id, args.action == "resume"))
 
 
+def discover(argv: Sequence[str]) -> None:
+    cli = argparse.ArgumentParser(
+        prog="ishelly discover",
+        description="Find local Shellys via mDNS or a direct scan",
+    )
+    cli.add_argument("--json", action="store_true")
+    options = cli.add_mutually_exclusive_group()
+    options.add_argument(
+        "--scan",
+        action="store_true",
+        help="scan the automatically detected private IPv4 LAN",
+    )
+    options.add_argument(
+        "--network",
+        metavar="CIDR",
+        help="scan a specific IPv4 subnet (/22 or narrower)",
+    )
+    args = cli.parse_args(argv)
+    devices = ShellyDiscovery(args.network, scan=args.scan).discover()
+    if args.json:
+        print(json.dumps([d.model_dump(mode="json") for d in devices]))
+    elif devices:
+        for d in devices:
+            print(
+                f"{d.ip}  {d.app}  {d.model}  Gen {d.gen}  firmware {d.ver}  auth {'on' if d.auth_en else 'off'}"
+            )
+    else:
+        print(
+            "No Shellys found."
+            if args.scan or args.network
+            else "No Shellys found via mDNS. Try ishelly discover --scan."
+        )
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    args = parser().parse_args(argv)
+    tokens = list(sys.argv[1:] if argv is None else argv)
     try:
-        run(args)
+        if tokens[:1] == ["discover"]:
+            discover(tokens[1:])
+        elif tokens[:2] == ["--json", "discover"]:
+            discover(["--json", *tokens[2:]])
+        else:
+            run(parser().parse_args(tokens))
     except KeyboardInterrupt:
         return 130
     except (

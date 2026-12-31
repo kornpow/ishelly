@@ -1,10 +1,7 @@
-import socket
-import ipaddress
-import concurrent.futures
 from typing import Optional
 
-import requests
-from ishelly.rpc import RPCTransport
+from ishelly.discovery import ShellyDiscovery as ShellyDiscovery
+from ishelly.rpc import RPCTransport, rpc_url
 
 from ishelly.components.base import JSONRPCRequest
 from ishelly.components.diagnostics import (
@@ -35,16 +32,16 @@ from ishelly.components.rgbw import RGBW
 
 class ShellyClient(object):
     def __init__(self, device_url, *, password: Optional[str] = None):
-        device_url = device_url.rstrip("/")
-        if "://" not in device_url:
-            device_url = f"http://{device_url}"
-        self.device_api_url = f"{device_url}/rpc"
+        self.device_api_url = rpc_url(device_url)
         self._rpc = RPCTransport(self.device_api_url, password)
         self.shelly_gen = None
         self.shelly_app = None
         device_info = self.get_device_info()
         self.shelly_gen = device_info.gen
         self.shelly_app = device_info.app
+        self._init_components()
+
+    def _init_components(self) -> None:
         url = self._rpc
         self.sys = System(url)
         self.wifi = Wifi(url)
@@ -137,37 +134,3 @@ class ShellyRGBWPM(ShellyClient):
         super().__init__(device_url, password=password)
         # The RGBW PM exposes a single RGBW component at id=0
         self.rgbw = RGBW(self._rpc, 0)
-
-
-class ShellyDiscovery:
-    def __init__(self, network_prefix="10.0.0.0/24"):
-        self.network_prefix = network_prefix
-
-    def discover_devices(self):
-        devices = []
-        network = ipaddress.ip_network(self.network_prefix)
-        with concurrent.futures.ThreadPoolExecutor(max_workers=50) as executor:
-            futures = [
-                executor.submit(self._check_device, ip) for ip in network.hosts()
-            ]
-            for future in concurrent.futures.as_completed(futures):
-                try:
-                    device_url = future.result()
-                    if device_url:
-                        devices.append(device_url)
-                except Exception:
-                    pass
-        return devices
-
-    def _check_device(self, ip):
-        device_url = f"http://{ip}/rpc"
-        try:
-            req = ShellyGetDeviceInfoRequest(
-                id=1, params=ShellyGetDeviceInfoParams(ident=True)
-            )
-            response = requests.post(device_url, json=req.model_dump(), timeout=2)
-            if response.status_code == 200 and "id" in response.json():
-                return ip
-        except (requests.exceptions.RequestException, socket.timeout):
-            pass
-        return None

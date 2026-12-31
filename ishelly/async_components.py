@@ -11,6 +11,7 @@ from ishelly.components.diagnostics import (
     APClients,
     ComponentData,
     ComponentPage,
+    ConnectionStatus,
     DeviceStatus,
     FirmwareUpdates,
     Status,
@@ -574,6 +575,19 @@ class AsyncRGBW(AsyncRPCComponent):
 
 
 class AsyncDeviceMethods(object):
+    def _init_components(self) -> None:
+        url = self._rpc
+        self.sys = AsyncSystem(url)
+        self.wifi = AsyncWifi(url)
+        self.ble = AsyncReadOnlyComponent(url, "BLE", ComponentData)
+        self.cloud = AsyncReadOnlyComponent(url, "Cloud", ConnectionStatus)
+        self.mqtt = AsyncReadOnlyComponent(url, "Mqtt", ConnectionStatus)
+        self.ws = AsyncReadOnlyComponent(url, "WS", ConnectionStatus)
+        self.schedule = AsyncScheduler(self._rpc)
+        self.kvs = AsyncKVS(self._rpc)
+        self.script = AsyncScript(self._rpc)
+        self.webhook = AsyncWebhook(self._rpc)
+
     async def check_for_update(self) -> FirmwareUpdates:
         """Query available releases without installing firmware."""
         req = JSONRPCRequest(id=1, method="Shelly.CheckForUpdate")

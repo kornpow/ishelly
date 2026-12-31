@@ -1,15 +1,17 @@
 [project]
 name = "ishelly"
-version = "0.2.0"
+version = "0.3.0"
 description = "Control Shelly Home Automation Devices"
 authors = [{ name = "LightningSpore", email = "admin@lightningspore.com" }]
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
     "httpx>=0.27,<1",
+    "ifaddr>=0.2",
     "pydantic>=2.4.2",
     "requests>=2.31.0",
     "websockets>=15,<17",
+    "zeroconf>=0.131",
 ]
 
 [project.optional-dependencies]
@@ -47,4 +49,4 @@ ishelly = "ishelly.cli:main"
 [tool.mypy]
 plugins = ["pydantic.mypy"]
 follow_imports = "silent"
-files = ["ishelly/cli.py", "ishelly/components/schedule.py"]
+files = ["ishelly/discovery.py", "ishelly/connection.py", "ishelly/cli.py", "ishelly/components/schedule.py"]

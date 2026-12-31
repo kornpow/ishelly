@@ -5,6 +5,13 @@ import requests
 from ishelly.components.base import JSONRPCRequest
 
 
+def rpc_url(device_url: str) -> str:
+    device_url = device_url.rstrip("/")
+    if "://" not in device_url:
+        device_url = f"http://{device_url}"
+    return f"{device_url}/rpc"
+
+
 class ShellyRPCError(RuntimeError):
     """The device rejected a command or returned an invalid RPC envelope."""
 

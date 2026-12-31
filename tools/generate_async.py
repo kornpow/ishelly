@@ -55,6 +55,8 @@ class AsyncMethods(ast.NodeTransformer):
         for i, method in enumerate(cls.body):
             if not isinstance(method, ast.FunctionDef):
                 continue
+            if method.name == "_init_components":
+                continue
             if method.name == "__init__":
                 for arg in method.args.args:
                     if arg.arg in {"device_rpc_url", "url"}:
